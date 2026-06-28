@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Quiz!</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            text-align: center; 
+            background: linear-gradient(135deg, #ffe4e1, #ffb6c1);
+            min-height: 100vh;
+            overflow: hidden; 
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Reusable button styling */
+        .quiz-btn { 
+            padding: 14px 28px; 
+            font-size: 20px; 
+            cursor: pointer; 
+            border: 2px solid #ff4d6d;
+            background-color: white;
+            color: #ff4d6d;
+            border-radius: 8px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* Welcome Page Styles */
+        #welcome-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        #welcome-screen h1 {
+            color: #800020;
+            font-size: 32px;
+            margin: 0;
+        }
+
+        /* Quiz Page Styles (Hidden by default) */
+        #quiz-screen {
+            display: none; 
+            flex-direction: column;
+            align-items: center;
+        }
+        #quiz-screen h2 {
+            color: #800020;
+            font-size: 28px;
+        }
+        #wrong-btn {
+            position: absolute;
+            transition: transform 0.1s ease, left 0.1s ease, top 0.1s ease;
+        }
+        #correct-btn {
+            background-color: #ff4d6d;
+            color: white;
+            border-color: #ff4d6d;
+            z-index: 10;
+        }
+
+        /* Results & Balloon Styles */
+        #result { 
+            margin-top: 50px; 
+            font-weight: bold; 
+            font-size: 24px; 
+            z-index: 10;
+        }
+        .success { color: #800020; }
+        .hint { color: #555; font-style: italic; }
+
+        .balloon {
+            position: absolute;
+            bottom: -100px;
+            font-size: 50px;
+            user-select: none;
+            pointer-events: none;
+            animation: floatUp 4s linear forwards;
+            z-index: 1;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) translateX(0); opacity: 1; }
+            100% { transform: translateY(-110vh) translateX(var(--random-x, 20px)); opacity: 0; }
+        }
+
+        /* SCREEN LAYOUTS */
+        .screen {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        #background-1 {
+            background: radial-gradient(circle, #2b1055, #7597de);
+        }
+
+        #background-2 {
+            background: linear-gradient(45deg, #ff9a9e, #fecfef);
+        }
+
+        /* NEW BLACK BACKGROUND SCREEN */
+        #background-3 {
+            background: #000000;
+        }
+
+        .star-container {
+            position: relative;
+            cursor: pointer;
+            display: inline-block;
+            transition: transform 0.2s ease;
+        }
+
+        .star-container:hover {
+            transform: scale(1.1);
+        }
+
+        .clickable-star {
+            font-size: 80px;
+            user-select: none;
+        }
+
+        /* Thought cloud layout */
+        .thought-cloud {
+            position: absolute;
+            top: -60px;
+            right: -50px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-weight: bold;
+            color: #ff4d6d;
+            font-size: 18px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .thought-cloud::before {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 20px;
+            width: 15px;
+            height: 15px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .thought-cloud::after {
+            content: '';
+            position: absolute;
+            bottom: -22px;
+            left: 10px;
+            width: 8px;
+            height: 8px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* ANIMATION CONTAINER FOR THE TREE (Right side of screen) */
+        .animation-container {
+            position: absolute;
+            right: 10%;
+            bottom: 30%;
+            width: 300px;
+            height: 350px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        /* The white baseline */
+        .ground-line {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 4px;
+            background-color: white;
+            border-radius: 2px;
+        }
+
+        /* The falling pink seed/dot */
+        .pink-dot {
+            position: absolute;
+            bottom: 350px;
+            width: 12px;
+            height: 12px;
+            background-color: #ff4d6d;
+            border-radius: 50%;
+            opacity: 0;
+        }
+
+        .drop-animation {
+            animation: dropSeed 1s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
+        }
+
+        @keyframes dropSeed {
+            0% { bottom: 350px; opacity: 1; transform: scale(1); }
+            90% { bottom: 0; opacity: 1; transform: scale(1); }
+            100% { bottom: 0; opacity: 0; transform: scale(0); }
+        }
+
+        /* Canvas element wrapper where tree grows */
+        #tree-canvas {
+            position: absolute;
+            bottom: 4px;
+            z-index: 2;
+        }
+
+        /* PHOTO CONTAINER STYLES */
+        .tree-photo {
+            position: absolute;
+            width: 55px;
+            height: 55px;
+            object-fit: cover;
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            opacity: 0;
+            transform: scale(0);
+            z-index: 5;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease;
+        }
+
+        .show-photo {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* TEXT AND BUTTON CONTAINER ON THE LEFT SIDE */
+        .left-side-container {
+            position: absolute;
+            left: 8%;
+            top: 40%;
+            transform: translateY(-50%);
+            width: 45%;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 25px;
+            opacity: 0;
+        }
+
+        .left-side-text {
+            font-size: 32px;
+            line-height: 1.4;
+            font-weight: bold;
+            color: white;
+            text-align: left;
+            font-family: 'Georgia', serif;
+            text-shadow: 2px 2px 4px rgba(128, 0, 32, 0.2);
+        }
+
+        /* CUSTOM "LAST" BUTTON STYLE */
+        .last-btn {
+            padding: 10px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            border: 2px solid white;
+            background-color: transparent;
+            color: white;
+            border-radius: 20px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            transition: background-color 0.3s ease, color 0.3s ease, transform 0.2s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .last-btn:hover {
+            background-color: white;
+            color: #ff4d6d;
+            transform: scale(1.05);
+        }
+
+        /* MIDDLE PURPLE TEXT FOR THE LAST PAGE */
+        .party-text-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .purple-center-text {
+            font-size: 48px;
+            font-weight: bold;
+            color: #b19ffb;
+            font-family: Arial, sans-serif;
+            text-shadow: 0 0 15px rgba(177, 159, 251, 0.4);
+            letter-spacing: 2px;
+            margin: 0;
+        }
+
+        /* NEW SIGNATURE SUBTEXT STYLE */
+        .purple-sub-text {
+            font-size: 20px;
+            font-style: italic;
+            color: rgba(177, 159, 251, 0.75);
+            font-family: Georgia, serif;
+            letter-spacing: 1px;
+            margin: 0;
+        }
+
+        .fade-in-text {
+            animation: fadeInText 1.5s ease forwards;
+        }
+
+        @keyframes fadeInText {
+            to { opacity: 1; }
+        }
+
+        /* TIMER STATS DESIGN FOR THE BOTTOM OF THE SCREEN */
+        .timer-container {
+            position: absolute;
+            bottom: 5%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            max-width: 800px;
+            background-color: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 16px;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+            opacity: 0;
+        }
+
+        .timer-stat {
+            flex: 1;
+            min-width: 110px;
+            font-family: Arial, sans-serif;
+        }
+
+        .timer-stat div:first-child {
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: bold;
+            color: #000000;
+            margin-bottom: 4px;
+        }
+
+        .timer-stat div:last-child {
+            font-size: 20px;
+            font-weight: bold;
+            color: #000000;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- STARTING PAGE -->
+    <div id="welcome-screen">
+        <h1>let's confirm if you are the birthday gurll 👑</h1>
+        <button class="quiz-btn" onclick="startQuiz()">LETS GO</button>
+    </div>
+
+    <!-- QUIZ PAGE -->
+    <div id="quiz-screen">
+        <h2>whoo is your favourite person?</h2>
+        <div style="margin-top: 20px;">
+            <button class="quiz-btn" id="correct-btn" onclick="winQuiz()">virat KOHLI</button>
+            <button class="quiz-btn" id="wrong-btn" onmouseover="handleEscape()">JAIN JI</button>
+        </div>
+        <p id="result"></p>
+    </div>
+
+    <!-- NEW PAGE: BACKGROUND-1 -->
+    <div id="background-1" class="screen">
+        <div class="star-container" onclick="goToBackground2()">
+            <div class="thought-cloud">go</div>
+            <div class="clickable-star">⭐</div>
+        </div>
+    </div>
+
+    <!-- NEW PAGE: BACKGROUND-2 -->
+    <div id="background-2" class="screen">
+        <!-- Text message layout combined with the clickable button -->
+        <div id="left-container" class="left-side-container">
+            <div class="left-side-text">
+                HAPPIEST BIRTHDAY HIBDII,Lovee youuu a lottt_FROM BOTTTOMM OFF MY HEARTTT😘,hope you have a great and loving day enjoy your day💞, itts you special DAYY🎉
+            </div>
+            <button class="last-btn" onclick="goToBackground3()">last</button>
+        </div>
+
+        <!-- Animation components on the right side of the screen -->
+        <div class="animation-container">
+            <div class="ground-line"></div>
+            <div id="seed" class="pink-dot"></div>
+            <canvas id="tree-canvas" width="300" height="346"></canvas>
+
+            <!-- 5 Hanging Tree Photos -->
+            <img .png="hibdi_01.jpg" class="tree-photo" id="pic1" style="bottom: 180px; left: 40px;" alt="Photo 1">
+            <img .png="hibdi_02.jpg" class="tree-photo" id="pic2" style="bottom: 240px; left: 90px;" alt="Photo 2">
+            <img .png="hibdi_03.jpg" class="tree-photo" id="pic3" style="bottom: 270px; right: 100px;" alt="Photo 3">
+            <img .png="hibdi_04.jpg" class="tree-photo" id="pic4" style="bottom: 190px; right: 30px;" alt="Photo 4">
+            <img .png="hibdi_05.jpg" class="tree-photo" id="pic5" style="bottom: 110px; left: 60px;" alt="Photo 5">
+        </div>
+
+        <!-- Timer Grid layout at the bottom of the screen -->
+        <div id="timer" class="timer-container">
+            <div class="timer-stat">
+                <div>Days</div>
+                <div>5,479 days</div>
+            </div>
+            <div class="timer-stat">
+                <div>Weeks</div>
+                <div>782 wks & 5 days</div>
+            </div>
+            <div class="timer-stat">
+                <div>Months</div>
+                <div>180 months</div>
+            </div>
+            <div class="timer-stat">
+                <div>Hours</div>
+                <div>131,496 hrs</div>
+            </div>
+            <div class="timer-stat">
+                <div>Minutes</div>
+                <div>7,889,760 min</div>
+            </div>
+            <div class="timer-stat">
+                <div>Seconds</div>
+                <div>473,385,600 sec</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NEW PAGE: BACKGROUND-3 (Final Page) -->
+    <div id="background-3" class="screen">
+        <div class="party-text-container">
+            <p class="purple-center-text">partyyyy kabbbb 🥳🕺</p>
+            <p class="purple-sub-text">~byy reaanikaa forr hibdiii</p>
+        </div>
+    </div>
+
+    <script>
+        let scale = 1.0; 
+        let escapeCount = 0; 
+
+        function startQuiz() {
+            document.getElementById("welcome-screen").style.display = "none";
+            document.getElementById("quiz-screen").style.display = "flex";
+            
+            playSound(440, 0.1);
+            setTimeout(() => playSound(554, 0.1), 100);
+        }
+
+        function playSound(frequency, duration, type = 'sine') {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                oscillator.type = type;
+                oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+                
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.log("Audio muted.");
+            }
+        }
+
+        function handleEscape() {
+            const wrongBtn = document.getElementById("wrong-btn");
+            const resultDisplay = document.getElementById("result");
+            
+            escapeCount++;
+            scale -= 0.2;
+            wrongBtn.style.transform = `scale(${scale})`;
+            
+            const randomX = Math.random() * (window.innerWidth - wrongBtn.clientWidth);
+            const randomY = Math.random() * (window.innerHeight - wrongBtn.clientHeight);
+            wrongBtn.style.left = randomX + "px";
+            wrongBtn.style.top = randomY + "px";
+
+            if (escapeCount >= 5) {
+                wrongBtn.style.display = "none";
+                resultDisplay.className = "hint";
+                resultDisplay.textContent = "The wrong option vanished! Click 'Kohli' to answer.";
+                playSound(150, 0.5, 'sawtooth');
+            } else {
+                playSound(600 + (escapeCount * 100), 0.1); 
+            }
+        }
+
+        function winQuiz() {
+            const resultDisplay = document.getElementById("result");
+            resultDisplay.className = "success";
+            resultDisplay.textContent = "🎉correct KOHLI, welcome hibdii.";
+            
+            document.getElementById("wrong-btn").style.display = "none";
+
+            playSound(523.25, 0.15); 
+            setTimeout(() => playSound(659.25, 0.15), 150); 
+            setTimeout(() => playSound(783.99, 0.4), 300); 
+
+            createBalloons();
+
+            setTimeout(() => {
+                document.getElementById("quiz-screen").style.display = "none";
+                document.getElementById("background-1").style.display = "flex";
+                playSound(587.33, 0.2);
+            }, 2000);
+        }
+
+        function goToBackground2() {
+            document.getElementById("background-1").style.display = "none";
+            document.getElementById("background-2").style.display = "flex";
+            
+            playSound(523.25, 0.1);
+            setTimeout(() => playSound(659.25, 0.1), 100);
+            setTimeout(() => playSound(783.99, 0.1), 200);
+            setTimeout(() => playSound(1046.50, 0.3), 300);
+
+            runTreeSequence();
+        }
+
+        function goToBackground3() {
+            document.getElementById("background-2").style.display = "none";
+            document.getElementById("background-3").style.display = "flex";
+            
+            playSound(587.33, 0.15, 'triangle');
+            setTimeout(() => playSound(698.46, 0.15, 'triangle'), 120);
+            setTimeout(() => playSound(880.00, 0.15, 'triangle'), 240);
+            setTimeout(() => playSound(1174.66, 0.4, 'triangle'), 360);
+        }
+
+        function runTreeSequence() {
+            const seed = document.getElementById("seed");
+            const leftContainer = document.getElementById("left-container");
+            const timerContainer = document.getElementById("timer");
+            
+            seed.classList.add("drop-animation");
+
+            setTimeout(() => {
+                growPinkTree();
+            }, 1000);
+
+            setTimeout(() => {
+                leftContainer.classList.add("fade-in-text");
+            }, 2200);
+
+            setTimeout(() => {
+                timerContainer.classList.add("fade-in-text");
+            }, 3000);
+        }
+
+        function growPinkTree() {
+            const canvas = document.getElementById("tree-canvas");
+            const ctx = canvas.getContext("2d");
+            ctx.strokeStyle = "#ff4d6d";
+            ctx.lineCap = "round";
+
+            let branches = [];
+            branches.push({ x1: 150, y1: 346, angle: -Math.PI / 2, length: 75, thickness: 10, progress: 0, childGenerated: false });
+
+            function animate() {
+                let active = false;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                for (let i = 0; i < branches.length; i++) {
+                    let b = branches[i];
+                    if (b.progress < 1) {
+                        b.progress += 0.05;
+                        if (b.progress > 1) b.progress = 1;
+                        active = true;
+                    }
+
+                    let currentLength = b.length * b.progress;
+                    let x2 = b.x1 + Math.cos(b.angle) * currentLength;
+                    let y2 = b.y1 + Math.sin(b.angle) * currentLength;
+
+                    ctx.lineWidth = b.thickness;
+                    ctx.beginPath();
+                    ctx.moveTo(b.x1, b.y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+
+                    if (b.progress >= 1 && !b.childGenerated && b.thickness > 1.5) {
+                        b.childGenerated = true;
+                        branches.push({
+                            x1: x2, y1: y2,
+                            angle: b.angle - 0.25 - Math.random() * 0.2,
+                            length: b.length * 0.78,
+                            thickness: b.thickness * 0.7,
+                            progress: 0, childGenerated: false
+                        });
+                        branches.push({
+                            x1: x2, y1: y2,
+                            angle: b.angle + 0.25 + Math.random() * 0.2,
+                            length: b.length * 0.78,
+                            thickness: b.thickness * 0.7,
+                            progress: 0, childGenerated: false
+                        });
+                    }
+                }
+
+                if (active || branches.some(b => !b.childGenerated && b.thickness > 1.5)) {
+                    requestAnimationFrame(animate);
+                } else {
+                    displayPhotos();
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        function displayPhotos() {
+            const pics = ['pic1', 'pic2', 'pic3', 'pic4', 'pic5'];
+            pics.forEach((id, index) => {
+                setTimeout(() => {
+                    document.getElementById(id).classList.add('show-photo');
+                    playSound(800 + (index * 150), 0.08); 
+                }, index * 300);
+            });
+        }
+
+        function createBalloons() {
+            const balloonEmojis = ['🎈', '💖', '✨', '🎂'];
+            for (let i = 0; i < 30; i++) {
+                setTimeout(() => {
+                    const balloon = document.createElement('div');
+                    balloon.className = 'balloon';
+                    balloon.textContent = balloonEmojis[Math.floor(Math.random() * balloonEmojis.length)];
+                    balloon.style.left = Math.random() * 100 + 'vw';
+                    const drift = (Math.random() * 100 - 50) + 'px';
+                    balloon.style.setProperty('--random-x', drift);
+                    balloon.style.fontSize = (Math.random() * 30 + 30) + 'px';
+
+                    document.body.appendChild(balloon);
+                    setTimeout(() => balloon.remove(), 4000);
+                }, i * 150);
+            }
+        }
+    </script>
+
+</body>
+</html>
